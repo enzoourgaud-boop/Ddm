@@ -225,3 +225,48 @@ test('le menu de départ permet de ne travailler qu’un domaine', async ({ page
     if (!(await page.locator('.combate .qa[data-qid]').count())) break;
   }
 });
+
+/** Marque une question comme ratée la fois d'avant : elle est reposée à l'échauffement. */
+const ratee = (page: import('@playwright/test').Page, id: string) => page.evaluate(qid => {
+  const { current } = JSON.parse(localStorage.getItem('camino:profiles')!);
+  localStorage.setItem(`camino:p:${current}:leitner`, JSON.stringify({ [qid]: [1, 1, 1] }));
+}, id);
+
+test('question d’écoute : la phrase enregistrée se lit, même hors ligne, sans jamais afficher la réponse', async ({ page, context }) => {
+  await page.addInitScript(() => {
+    const play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function () {
+      (window as unknown as { voz: HTMLMediaElement }).voz = this;
+      return play.call(this);
+    };
+  });
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.fill('#pseudo', 'Oreille');
+  await page.click('text=Créer et jouer');
+  await expect(page.getByRole('button', { name: 'Commencer le chemin' })).toBeVisible();
+  await ratee(page, 'eco-frase-2');
+  await context.setOffline(true);
+  await page.reload();
+  await page.getByRole('button', { name: 'Commencer le chemin' }).click();
+  await expect(page.locator('.qa.quiz')).toHaveAttribute('data-qid', 'eco-frase-2');
+  const oida = () => page.evaluate(() => { const v = (window as unknown as { voz?: HTMLMediaElement }).voz; return v ? [v.currentTime > 0.2, v.playbackRate] : null; });
+  await expect.poll(oida).toEqual([true, 1]);
+  await page.getByRole('button', { name: /Plus lentement/ }).click();
+  await expect.poll(oida).toEqual([true, 0.65]);
+  await expect(page.locator('.flash-texto')).toHaveCount(0);
+  await context.setOffline(false);
+});
+
+test.describe('sans enregistrement (question ajoutée par le professeur)', () => {
+  test.use({ serviceWorkers: 'block' });
+  test('ni enregistrement ni voix sur l’appareil : la phrase s’affiche', async ({ page }) => {
+    await page.route('**/voces/**', r => r.fulfill({ status: 404 }));
+    await page.fill('#pseudo', 'Sans voix');
+    await page.click('text=Créer et jouer');
+    await expect(page.getByRole('button', { name: 'Commencer le chemin' })).toBeVisible();
+    await ratee(page, 'eco-frase-2');
+    await page.reload();
+    await page.getByRole('button', { name: 'Commencer le chemin' }).click();
+    await expect(page.locator('.flash-texto')).toContainText('La vela está a la izquierda');
+  });
+});

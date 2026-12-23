@@ -1,10 +1,35 @@
 /**
- * Synthèse vocale du navigateur (speechSynthesis). Les voix installées sur l'appareil passent en premier ;
+ * Les phrases de la banque sont enregistrées à l'avance (public/voces, faites par scripts/voces.py).
+ * Pour les autres (questions ajoutées par le professeur) : synthèse vocale du navigateur (speechSynthesis). Les voix installées sur l'appareil passent en premier ;
  * à défaut (cas fréquent sur les PC de collège), une voix « en ligne » de Chrome ou Edge, choix validé par le professeur :
  * seule la phrase de la banque part chez Google ou Microsoft, jamais rien sur l'élève.
  * Ordre de préférence des voix : celui de sequence.json (es-MX, es-US, es-ES, es…).
  * Si aucune voix espagnole n'existe, l'interface passe en « lecture flash ».
  */
+
+/** Fichier d'une phrase. Même règle que `nombre` dans scripts/voces.py. */
+export const archivo = (text: string) =>
+  text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.mp3';
+
+let audio: HTMLAudioElement | null = null;
+
+/** Charge la phrase enregistrée. En blob : Safari refuse un son servi par le cache hors ligne (requêtes partielles). */
+export async function cargar(text: string): Promise<string> {
+  const r = await fetch(`voces/${archivo(text)}`);
+  if (!r.ok || r.headers.get('content-type')?.includes('html')) throw new Error(`voix absente : ${text}`);
+  return URL.createObjectURL(new Blob([await r.arrayBuffer()], { type: 'audio/mpeg' }));
+}
+
+/** Lit un son chargé ; `rate` ralentit sans rendre la voix grave. onFail si le son est illisible. */
+export function tocar(url: string, rate: number, onFail: () => void) {
+  stopSpeaking();
+  audio = new Audio(url);
+  audio.playbackRate = rate;
+  audio.play().catch((e: DOMException) => {
+    // NotAllowedError : le navigateur attend un geste, le bouton « Écouter » suffit ; AbortError : on a changé de question
+    if (e.name !== 'NotAllowedError' && e.name !== 'AbortError') onFail();
+  });
+}
 
 let cachedVoices: SpeechSynthesisVoice[] = [];
 let loaded = false;
@@ -81,6 +106,8 @@ export function speak(text: string, prefs: string[], rate = 0.9, onFail?: () => 
 }
 
 export function stopSpeaking() {
+  audio?.pause();
+  audio = null;
   try {
     synth()?.cancel();
   } catch {

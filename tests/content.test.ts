@@ -2,12 +2,19 @@ import { describe, expect, it } from 'vitest';
 import { checkCoherence, parseContent } from '../src/engine/content';
 import { readSequence } from '../scripts/read-content';
 import { content } from './helpers';
+import { existsSync } from 'node:fs';
+import { archivo } from '../src/ui/speech';
 
 describe('banque de questions', () => {
   it('la séquence fournie est valide et compte au moins 200 questions', () => {
     const { content: c, issues } = parseContent(readSequence('dia-de-muertos'));
     expect(issues.filter(i => i.level === 'erreur')).toEqual([]);
     expect(c!.questions.length).toBeGreaterThanOrEqual(200);
+  });
+  it('chaque question d’écoute a sa phrase enregistrée (sinon : scripts/voces.py)', () => {
+    const textos = content().questions.flatMap(q => (q.type === 'ecoute' ? [q.say ?? q.answer] : []));
+    expect(textos.filter(t => !existsSync(`public/voces/${archivo(t)}`))).toEqual([]);
+    expect(new Set(textos.map(archivo)).size).toBe(new Set(textos).size);
   });
   it('chaque thème a des questions de niveaux 1, 2 et 3, et il existe un niveau jefe', () => {
     const c = content();

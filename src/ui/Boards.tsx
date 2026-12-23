@@ -3,7 +3,7 @@ import { useEffect, useState } from 'preact/hooks';
 import type { Asked } from '../engine/game';
 import type { Question, SceneRef, Scenes } from '../engine/schema';
 import { pointerDrag } from './drag';
-import { canSpeak, speak, stopSpeaking, voicesReady } from './speech';
+import { canSpeak, cargar, speak, stopSpeaking, tocar, voicesReady } from './speech';
 
 const FR_POS: Record<string, string> = {
   arriba: 'en haut', abajo: 'en bas', fondo: 'au fond', segundo: 'au second plan', primero: 'au premier plan',
@@ -341,26 +341,31 @@ export function PlaceBoard({ q, asked, scenes, done, onSubmit }: {
 
 /* ======================= Écoute ======================= */
 
-/** Lecture à voix haute ; à défaut de voix espagnole, la phrase s'affiche quelques secondes. */
+/** Phrase enregistrée, sinon voix de l'appareil ; à défaut des deux, la phrase s'affiche quelques secondes. */
 export function ListenBar({ text, voices, auto }: { text: string; voices: string[]; auto: boolean }) {
   const [state, setState] = useState<'wait' | 'voice' | 'flash' | 'hidden'>('wait');
   const [shown, setShown] = useState(0);
+  const [url, setUrl] = useState('');
   // la voix n'a pas pu parler : lecture éclair
-  const fail = () => setState(st => (st === 'voice' ? 'flash' : st));
+  const fail = () => setState(st => (st === 'hidden' ? st : 'flash'));
+  const leer = (u: string, lento = false) => (u ? tocar(u, lento ? 0.65 : 1, fail) : speak(text, voices, lento ? 0.6 : 0.9, fail));
   useEffect(() => {
-    let alive = true;
+    let alive = true, u = '';
     setState('wait');
     setShown(0);
-    voicesReady().then(() => {
-      if (!alive) return;
-      if (canSpeak(voices)) {
-        setState('voice');
-        if (auto) speak(text, voices, 0.9, fail);
-      } else setState('flash');
-    });
+    void (async () => {
+      u = await cargar(text).catch(() => '');
+      if (!u) await voicesReady();
+      if (!alive) return URL.revokeObjectURL(u);
+      if (!u && !canSpeak(voices)) return setState('flash');
+      setUrl(u);
+      setState('voice');
+      if (auto) leer(u);
+    })();
     return () => {
       alive = false;
       stopSpeaking();
+      URL.revokeObjectURL(u);
     };
   }, [text]);
   useEffect(() => {
@@ -373,10 +378,10 @@ export function ListenBar({ text, voices, auto }: { text: string; voices: string
   if (state === 'voice')
     return (
       <div class="escucha" role="group" aria-label="Écoute">
-        <button class="btn altavoz" onClick={() => speak(text, voices, 0.9, fail)}>
+        <button class="btn altavoz" onClick={() => leer(url)}>
           🔊 Écouter
         </button>
-        <button class="btn sec" onClick={() => speak(text, voices, 0.6, fail)}>
+        <button class="btn sec" onClick={() => leer(url, true)}>
           🐢 Plus lentement
         </button>
       </div>

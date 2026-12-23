@@ -180,7 +180,7 @@ Pour une nouvelle séquence (la Navidad, la Semana Santa…), copie ce dossier s
 - La progression (profil, cartes, carnet) est enregistrée **uniquement dans le navigateur** de l'appareil (« stockage local »). Un bouton permet de supprimer un profil.
 - Si le navigateur bloque le stockage (navigation privée…), le jeu fonctionne quand même et prévient que la progression ne sera pas gardée.
 - Le **code de fin de partie** ne contient que le résultat, la date et les notions ratées : ni pseudo, ni identifiant.
-- La voix de la compréhension orale est celle du navigateur (`speechSynthesis`). Une voix espagnole installée sur l'appareil est utilisée en priorité, sans rien envoyer. Sinon, Chrome et Edge utilisent leur voix en ligne : seule la phrase espagnole à lire part chez Google ou Microsoft, jamais d'information sur l'élève. Sans réseau, la phrase s'affiche 5 secondes à la place.
+- **Compréhension orale** : les 30 phrases de la banque sont enregistrées dans le jeu (`public/voces/`). Elles se lisent sur tous les appareils, même sans connexion, sans rien envoyer. Seules les questions d'écoute que tu ajoutes dans l'espace professeur utilisent la voix de l'appareil ; s'il n'en a pas d'espagnole, Chrome et Edge utilisent leur voix en ligne : seule la phrase à lire part chez Google ou Microsoft, jamais d'information sur l'élève. Sans voix du tout, la phrase s'affiche 5 secondes à la place.
 
 ---
 
@@ -237,4 +237,5 @@ Documents techniques : [`docs/CONCEPTION.md`](docs/CONCEPTION.md) (conception et
 - **Polices** : Sancreek, Atkinson Hyperlegible, Pixelify Sans, Press Start 2P et OpenDyslexic, toutes sous licence libre SIL OFL, intégrées au jeu.
 - **Bibliothèques** : Preact (MIT), zod (MIT), qrcode-generator (MIT), Workbox (MIT).
 - **Visuels** : ils sont originaux (pixel art, CSS, SVG) ou proviennent des emoji du système. Aucune image de *Coco* ni de Pixar n'est utilisée.
-- **Sons** : ils sont générés par le navigateur (Web Audio). Aucun fichier audio.
+- **Sons** : ils sont générés par le navigateur (Web Audio).
+- **Voix des questions d'écoute** : voix de synthèse mexicaine « claude » (Piper, es_MX), licence Apache 2.0. Après l'ajout ou la modification d'une question d'écoute dans `content/`, relancer `scripts/voces.py` : un test signale les oublis.
