@@ -4,7 +4,7 @@ import type { Game } from '../engine/game';
 import { AnswerArea, Prompt, Solution } from './Answer';
 import { BattleScene } from './battle/BattleScene';
 import { Hud, Powers } from './components';
-import { play } from './sfx';
+import { musica, play } from './sfx';
 
 function Crono({ game, paused }: { game: Game; paused: boolean }) {
   const [, setTick] = useState(0);
@@ -41,7 +41,8 @@ export function Combat({ game, paused = false }: { game: Game; paused?: boolean 
   const fb = c.fb;
   const contRef = useRef<HTMLButtonElement>(null);
   const qKey = `${c.turn}:${c.q.id}`;
-  const dead = c.hp <= 0;
+  const dead = c.hp <= 0, fin = dead || s.hp <= 0;
+  const jefe = e.kind === 'jefe' || e.kind === 'final';
 
   useEffect(() => {
     if (fb) {
@@ -50,22 +51,35 @@ export function Combat({ game, paused = false }: { game: Game; paused?: boolean 
       contRef.current?.scrollIntoView({ block: 'nearest' });
     } else window.scrollTo({ top: 0 });
   }, [qKey, !!fb]);
-  // sons du combat
+  // la musique s'arrête avec le combat : elle laisse la place au son de la victoire ou de la chute
+  useEffect(() => {
+    musica(fin ? null : jefe ? 'jefe' : game.act.id);
+    return () => musica(null);
+  }, [e.id, fin]);
+  // sons du combat, chacun à l'instant de son image (délais de battle.css)
   useEffect(() => {
     if (!fb) {
-      if (c.turn === 1) play('fight');
+      if (c.turn === 1) play(jefe ? 'jefe' : 'fight', 0.35);
       return;
     }
     const fx = fb.fx;
     if (fb.outcome === 'casi') play('casi');
     else if (fb.outcome === 'ok' || fb.outcome === 'oracle') play(fx.includes('crit') || fx.includes('combo') ? 'crit' : 'ok');
     else play('ko');
-    if (fx.includes('enemyHit') || fx.includes('reflect')) play('hit');
-    if (fx.includes('playerHit')) play('hurt');
-    if (fx.includes('blocked') || fx.includes('mask') || fx.includes('shieldHit')) play('shield');
-    if (fx.includes('heal') || fx.includes('playerHeal') || fx.includes('revive')) play('heal');
-    if (fx.includes('steal')) play('coin');
-    if (fx.includes('phase')) play('phase');
+    if (fb.outcome === 'ok' || fb.outcome === 'oracle') play('lanza', 0.2);
+    else if (fb.outcome !== 'casi' && !fx.includes('canceled')) play('embiste', 0.1);
+    if (fx.includes('vanish')) play('esquiva', 0.5);
+    if (fx.includes('enemyHit') || fx.includes('reflect')) play(fx.includes('crit') || fx.includes('combo') ? 'hitcrit' : 'hit', 0.6);
+    if (fx.includes('playerHit')) play('hurt', 0.35);
+    if (fx.includes('poison')) play('veneno', 0.45);
+    if (fx.includes('blocked') || fx.includes('mask')) play('shield', 0.35);
+    if (fx.includes('shieldHit') || fx.includes('abanico')) play('shield', 0.6);
+    if (fx.includes('playerHeal') || fx.includes('revive')) play('heal', 0.5);
+    if (fx.includes('heal')) play('heal', 1);
+    if (fx.includes('alma')) play('alma', 0.9);
+    if (fx.includes('steal')) play('coin', 0.4);
+    if (fx.includes('phase')) play('phase', 0.8);
+    if (fx.includes('enemyDown')) play('cae', 1.15);
   }, [qKey, !!fb]);
 
   // questions « hautes » (plateaux, image à lire) : sur petit écran, la boîte de dialogue leur laisse la place

@@ -42,7 +42,11 @@ export function OptionsPanel({ prefs, onPrefs, settings, onSettings, onClose }: 
           <legend>Son</legend>
           <label class="check">
             <input type="checkbox" checked={prefs.sound} onChange={e => { set({ sound: (e.target as HTMLInputElement).checked }); setTimeout(() => play('ok'), 50); }} />
-            Effets sonores
+            Sons du jeu
+          </label>
+          <label class="check">
+            <input type="checkbox" checked={prefs.music} disabled={!prefs.sound} onChange={e => set({ music: (e.target as HTMLInputElement).checked })} />
+            Musique pendant les combats
           </label>
           <label class="check">
             Volume

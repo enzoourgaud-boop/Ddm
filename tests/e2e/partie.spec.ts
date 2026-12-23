@@ -270,3 +270,41 @@ test.describe('sans enregistrement (question ajoutée par le professeur)', () =>
     await expect(page.locator('.flash-texto')).toContainText('La vela está a la izquierda');
   });
 });
+
+test('la musique du combat joue, se coupe et reprend dans les options', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('camino:prefs', JSON.stringify({ petals: false, motion: 'reduced' }));
+    // chaque note de musique passe par start() : on les compte
+    const w = window as unknown as { notas: number };
+    w.notas = 0;
+    const start = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (...a) {
+      w.notas++;
+      return start.apply(this, a);
+    };
+  });
+  await page.reload();
+  await startRun(page, 'MUSICA-1');
+  const notas = async () => {
+    const n = () => page.evaluate(() => (window as unknown as { notas: number }).notas);
+    const antes = await n();
+    await page.waitForTimeout(1500);
+    return (await n()) - antes;
+  };
+  await page.waitForTimeout(500);
+  expect(await notas(), 'pas de musique sur la carte').toBe(0);
+  await page.locator('.sala.puede').first().click();
+  await expect(page.locator('.batalla')).toBeVisible();
+  await expect.poll(notas).toBeGreaterThan(4);
+  await page.getByRole('button', { name: /Options/ }).click();
+  const casilla = page.getByLabel('Musique pendant les combats');
+  await casilla.uncheck();
+  await page.waitForTimeout(300);
+  expect(await notas(), 'musique coupée').toBe(0);
+  await casilla.check();
+  await expect.poll(notas).toBeGreaterThan(4);
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: /Revenir au menu/ }).click();
+  await page.waitForTimeout(500);
+  expect(await notas(), 'musique arrêtée en quittant le combat').toBe(0);
+});

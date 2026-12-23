@@ -6,6 +6,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Fx, Game } from '../../engine/game';
 import { intentInfo, MODIFIERS } from '../components';
+import { drawFondo, FONDO_H, FONDO_W } from './fondo';
 import { drawEnemy, drawPlayer } from './sprites';
 import { motionReduced } from '../../prefs';
 
@@ -23,6 +24,25 @@ function PlayerSprite({ palette }: { palette: Record<string, string> }) {
     if (ref.current) drawPlayer(ref.current, palette);
   }, [JSON.stringify(palette)]);
   return <canvas ref={ref} class="sprite jugador" width={20} height={22} aria-hidden="true" />;
+}
+
+function Fondo({ acto }: { acto: string }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    if (ref.current) drawFondo(ref.current, acto);
+  }, [acto]);
+  return <canvas ref={ref} class="fondo" width={FONDO_W} height={FONDO_H} aria-hidden="true" />;
+}
+
+/** Gerbe de pétales de cempasúchil autour d'un point, `en` secondes après la réponse. */
+function Estallido({ n, en }: { n: number; en: number }) {
+  return (
+    <div class="estallido" aria-hidden="true">
+      {Array.from({ length: n }, (_, i) => (
+        <i key={i} style={{ '--a': `${(360 * i) / n + (i % 3) * 9}deg`, '--d': `${50 + ((i * 37) % 60)}px`, animationDelay: `${en}s` }} />
+      ))}
+    </div>
+  );
 }
 
 const reduced = motionReduced;
@@ -81,6 +101,7 @@ export function BattleScene({ game }: { game: Game }) {
   const ch = game.content.sequence.characters.find(x => x.id === s.character);
   const mod = e.modifier ? MODIFIERS[e.modifier] : null;
   const phase = game.phase;
+  const jefe = e.kind === 'jefe' || e.kind === 'final';
   const turnKey = `${e.id}-${c.turn}-${fb ? 'fb' : 'q'}`;
   const ok = fb && (fb.outcome === 'ok' || fb.outcome === 'oracle');
   const ko = fb && (fb.outcome === 'ko' || fb.outcome === 'timeout');
@@ -92,21 +113,23 @@ export function BattleScene({ game }: { game: Game }) {
     ok && has(fx, 'crit', 'combo') && has(fx, 'enemyHit') && 'critico',
     ok && has(fx, 'vanish') && 'esquiva',
     ko && !has(fx, 'canceled') && 'ataca',
+    has(fx, 'shieldHit', 'abanico') && 'aguanta',
     has(fx, 'enemyDown') && 'cae',
     fb?.outcome === 'casi' && 'duda',
   );
   // clignotement / couleur
   const enemyBlink = join(
-    ((ok && has(fx, 'enemyHit', 'shieldHit', 'abanico')) || has(fx, 'reflect')) && 'golpeado',
+    has(fx, 'enemyHit', 'reflect') && 'golpeado',
     has(fx, 'phase') && 'fase',
   );
-  const playerMove = join(ok && 'lanza', has(fx, 'playerDown') && 'cae', fb?.outcome === 'casi' && 'salta');
+  const playerMove = join(ok && 'lanza', has(fx, 'enemyDown') && 'celebra', has(fx, 'playerDown') && 'cae', fb?.outcome === 'casi' && 'salta');
   const playerBlink = join((has(fx, 'playerHit') || (has(fx, 'poison') && fb && fb.dmgToPlayer > 0)) && 'herido', has(fx, 'revive') && 'revive');
   const stageCls = [
     has(fx, 'playerHit') && 'temblor flash',
     ok && has(fx, 'crit') && 'temblor-suave',
     has(fx, 'phase') && 'flash-fuerte',
     c.turn === 1 && !fb && 'primera',
+    jefe && 'con-jefe',
   ].filter(Boolean).join(' ');
 
   // messages de la boîte de dialogue
@@ -126,7 +149,11 @@ export function BattleScene({ game }: { game: Game }) {
     <div class="batalla">
       <div class={`escenario fondo-${act.id} ${stageCls}`} style={{ '--c': act.color }}>
         <div class="estrellas" aria-hidden="true" />
-        <div class="horizonte" aria-hidden="true" />
+        <Fondo acto={act.id} />
+        <div class="ambiente" aria-hidden="true">
+          {Array.from({ length: 7 }, (_, i) => <i key={i} />)}
+        </div>
+        {jefe && c.turn === 1 && !fb && <div class="aviso-jefe" key={`j-${e.id}`} aria-hidden="true">¡JEFE!</div>}
         {c.turn === 1 && !fb && <div class="cortina" key={`intro-${e.id}`} aria-hidden="true" />}
 
         {/* cadre de l'ennemi */}
@@ -176,6 +203,9 @@ export function BattleScene({ game }: { game: Game }) {
               {fb.dmgToEnemy ? `−${fb.dmgToEnemy}` : has(fx, 'vanish') ? '¡Fallo!' : has(fx, 'abanico') ? '🪭' : '0'}
             </span>
           )}
+          {has(fx, 'enemyHit', 'reflect') && <Estallido key={`g-${turnKey}`} n={has(fx, 'crit', 'combo') ? 14 : 7} en={0.6} />}
+          {has(fx, 'enemyDown') && <Estallido key={`c-${turnKey}`} n={24} en={1.45} />}
+          {has(fx, 'alma') && <span class="alma-libre" aria-hidden="true">👻</span>}
           {fb && ok && has(fx, 'crit') && fb.dmgToEnemy > 0 && (
             <span class="etiqueta critico-txt" aria-hidden="true">
               {has(fx, 'combo') ? `¡Combo ×${fb.combo}!` : '¡Crítico!'}
@@ -190,6 +220,7 @@ export function BattleScene({ game }: { game: Game }) {
         <div class="lado lado-jugador">
           <div class="plataforma" aria-hidden="true" />
           <div class="entra-jugador">
+            {s.streak >= 2 && <div class="racha" aria-hidden="true" />}
             <div class={`spr-wrap ${playerMove}`} key={`p-${turnKey}`}>
               <div class={`capa ${playerBlink}`}>
                 <div class="respira">
@@ -198,6 +229,7 @@ export function BattleScene({ game }: { game: Game }) {
               </div>
             </div>
           </div>
+          {has(fx, 'playerHit') && <div class="zarpazo" key={`z-${turnKey}`} aria-hidden="true"><i /><i /><i /></div>}
           {fb && fb.dmgToPlayer > 0 && (
             <span class="numero contra" key={`np-${turnKey}`} aria-hidden="true">
               −{fb.dmgToPlayer}

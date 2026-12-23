@@ -8,6 +8,8 @@ export type TextSize = 'normal' | 'grand' | 'projecteur';
 
 export interface Prefs {
   sound: boolean;
+  /** Musique pendant les combats (sans effet si `sound` est coupé). */
+  music: boolean;
   volume: number;
   size: TextSize;
   dyslexia: boolean;
@@ -16,7 +18,7 @@ export interface Prefs {
   petals: boolean;
 }
 
-export const DEFAULT_PREFS: Prefs = { sound: true, volume: 0.6, size: 'normal', dyslexia: false, motion: 'auto', petals: true };
+export const DEFAULT_PREFS: Prefs = { sound: true, music: true, volume: 0.6, size: 'normal', dyslexia: false, motion: 'auto', petals: true };
 
 export function loadPrefs(): Prefs {
   return { ...DEFAULT_PREFS, ...storage.get<Partial<Prefs>>('prefs', {}) };

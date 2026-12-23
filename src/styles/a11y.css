@@ -21,7 +21,8 @@ html.dys .dialogo { font-size: 1rem; }
 
 /* animations réduites choisies dans les options (en plus du réglage du système) */
 html.reduit *, html.reduit *::before, html.reduit *::after { animation-duration: .001s !important; animation-iteration-count: 1 !important; transition-duration: .001s !important; }
-html.reduit .transicion, html.reduit .cortina, html.reduit .petalos { display: none; }
+html.reduit .transicion, html.reduit .cortina, html.reduit .petalos,
+html.reduit :is(.ambiente, .estallido, .zarpazo, .aviso-jefe, .alma-libre) { display: none; }
 
 /* pétales en arrière-plan */
 .petalos { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 0; }

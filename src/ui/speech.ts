@@ -7,6 +7,8 @@
  * Si aucune voix espagnole n'existe, l'interface passe en « lecture flash ».
  */
 
+import { bajarMusica } from './instrumentos';
+
 /** Fichier d'une phrase. Même règle que `nombre` dans scripts/voces.py. */
 export const archivo = (text: string) =>
   text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.mp3';
@@ -25,6 +27,8 @@ export function tocar(url: string, rate: number, onFail: () => void) {
   stopSpeaking();
   audio = new Audio(url);
   audio.playbackRate = rate;
+  audio.onplay = () => bajarMusica(true);
+  audio.onpause = audio.onended = () => bajarMusica(false);
   audio.play().catch((e: DOMException) => {
     // NotAllowedError : le navigateur attend un geste, le bouton « Écouter » suffit ; AbortError : on a changé de question
     if (e.name !== 'NotAllowedError' && e.name !== 'AbortError') onFail();
@@ -94,7 +98,10 @@ export function speak(text: string, prefs: string[], rate = 0.9, onFail?: () => 
     u.voice = v;
     u.lang = v.lang;
     u.rate = rate;
+    u.onstart = () => bajarMusica(true);
+    u.onend = () => bajarMusica(false);
     u.onerror = e => {
+      bajarMusica(false);
       if (e.error !== 'canceled' && e.error !== 'interrupted') onFail?.();
     };
     // Chrome perd parfois une phrase lancée juste après cancel()

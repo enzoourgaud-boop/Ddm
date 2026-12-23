@@ -1,38 +1,13 @@
 /**
- * Effets sonores rétro générés avec la Web Audio API : aucun fichier, aucune licence.
+ * Effets sonores et musique des combats, joués avec les instruments d'instrumentos.ts : aucun fichier, aucune licence.
  * Le son ne démarre qu'après une première interaction (règle des navigateurs) et se coupe dans les options.
  */
 import { loadPrefs } from '../prefs';
+import { CANCIONES } from './canciones';
+import { audio, bombo, caja, consola, flauta, guitarra, marimba, master, rasgueo } from './instrumentos';
 
-let ctx: AudioContext | null = null;
-let master: GainNode | null = null;
-
-function audio(): AudioContext | null {
-  const p = loadPrefs();
-  if (!p.sound) return null;
-  try {
-    if (!ctx) {
-      const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-      if (!AC) return null;
-      ctx = new AC();
-      master = ctx.createGain();
-      master.connect(ctx.destination);
-    }
-    if (ctx.state === 'suspended') void ctx.resume();
-    master!.gain.value = 0.25 * p.volume;
-    return ctx;
-  } catch {
-    return null;
-  }
-}
-
-type Wave = OscillatorType;
-
-/** Une note : fréquence (Hz), début (s), durée (s). */
-function tone(freq: number, at: number, dur: number, wave: Wave = 'square', vol = 1, slideTo?: number) {
-  const a = audio();
-  if (!a || !master) return;
-  const t = a.currentTime + at;
+/** Une note de synthèse : fréquence (Hz), instant (s), durée (s), et glissement éventuel vers une autre fréquence. */
+function tone(a: AudioContext, freq: number, t: number, dur: number, wave: OscillatorType = 'square', vol = 1, slideTo?: number) {
   const o = a.createOscillator();
   const g = a.createGain();
   o.type = wave;
@@ -41,63 +16,108 @@ function tone(freq: number, at: number, dur: number, wave: Wave = 'square', vol 
   g.gain.setValueAtTime(0.0001, t);
   g.gain.exponentialRampToValueAtTime(vol, t + 0.01);
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  o.connect(g).connect(master);
+  o.connect(g).connect(master!);
   o.start(t);
   o.stop(t + dur + 0.02);
 }
 
-/** Bruit blanc filtré (coups, chocs). */
-function noise(at: number, dur: number, vol = 0.6, freq = 1200) {
-  const a = audio();
-  if (!a || !master) return;
-  const t = a.currentTime + at;
+/** Bruit blanc filtré. Avec `a2`, le filtre glisse et le son enfle puis retombe : le souffle d'un objet lancé. */
+function noise(a: AudioContext, t: number, dur: number, vol = 0.6, freq = 1200, a2?: number) {
   const len = Math.max(1, Math.floor(a.sampleRate * dur));
   const buf = a.createBuffer(1, len, a.sampleRate);
   const d = buf.getChannelData(0);
-  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (a2 ? Math.sin((Math.PI * i) / len) : 1 - i / len);
   const src = a.createBufferSource();
   src.buffer = buf;
   const f = a.createBiquadFilter();
-  f.type = 'lowpass';
-  f.frequency.value = freq;
+  f.type = a2 ? 'bandpass' : 'lowpass';
+  f.frequency.setValueAtTime(freq, t);
+  if (a2) f.frequency.exponentialRampToValueAtTime(a2, t + dur);
   const g = a.createGain();
   g.gain.value = vol;
-  src.connect(f).connect(g).connect(master);
+  src.connect(f).connect(g).connect(master!);
   src.start(t);
 }
 
-const N = { C5: 523, D5: 587, E5: 659, F5: 698, G5: 784, A5: 880, B5: 988, C6: 1047, E6: 1319, G6: 1568, A4: 440, G4: 392, E4: 330, C4: 262, Eb4: 311 };
-
 export type Sfx =
-  | 'ok' | 'crit' | 'ko' | 'casi' | 'hit' | 'hurt' | 'coin' | 'tap' | 'step' | 'victory' | 'defeat' | 'unlock' | 'phase'
-  | 'heal' | 'shield' | 'fight';
+  | 'ok' | 'crit' | 'ko' | 'casi' | 'lanza' | 'hit' | 'hitcrit' | 'embiste' | 'hurt' | 'coin' | 'step' | 'victory' | 'defeat' | 'unlock' | 'phase'
+  | 'heal' | 'shield' | 'fight' | 'jefe' | 'cae' | 'alma' | 'veneno' | 'esquiva';
 
-export function play(s: Sfx) {
+/** Joue un effet, `en` secondes plus tard (pour tomber sur l'image du choc). */
+export function play(s: Sfx, en = 0) {
+  const a = audio();
+  if (!a) return;
+  const t = a.currentTime + en;
+  const lames = (paso: number, vol: number, ...midi: number[]) => midi.forEach((m, i) => marimba(m, t + i * paso, vol));
   switch (s) {
-    case 'tap': return tone(N.A5, 0, 0.04, 'square', 0.3);
-    case 'step': return tone(N.E5, 0, 0.05, 'triangle', 0.5), tone(N.A5, 0.05, 0.06, 'triangle', 0.5);
-    case 'ok': return tone(N.C6, 0, 0.07), tone(N.E6, 0.07, 0.07), tone(N.G6, 0.14, 0.12);
-    case 'crit': return tone(N.C5, 0, 0.06), tone(N.G5, 0.05, 0.06), tone(N.C6, 0.1, 0.06), tone(N.G6, 0.15, 0.16), noise(0.55, 0.15, 0.4, 3000);
-    case 'ko': return tone(N.E5, 0, 0.12, 'sawtooth', 0.5, N.C4), tone(N.Eb4, 0.13, 0.22, 'sawtooth', 0.4, 120);
-    case 'casi': return tone(N.G5, 0, 0.09, 'triangle', 0.6), tone(N.F5, 0.1, 0.12, 'triangle', 0.6);
-    case 'hit': return noise(0.6, 0.12, 0.7, 2200), tone(N.C5, 0.6, 0.08, 'square', 0.4, 200);
-    case 'hurt': return noise(0.35, 0.2, 0.9, 700), tone(140, 0.35, 0.2, 'square', 0.6, 60);
-    case 'coin': return tone(N.B5, 0, 0.06, 'square', 0.5), tone(N.E6, 0.06, 0.14, 'square', 0.5);
-    case 'heal': return tone(N.C5, 0, 0.1, 'triangle'), tone(N.E5, 0.08, 0.1, 'triangle'), tone(N.A5, 0.16, 0.18, 'triangle');
-    case 'shield': return tone(N.A4, 0, 0.18, 'triangle', 0.7, N.A5);
-    case 'phase': return tone(110, 0, 0.6, 'sawtooth', 0.6, 55), noise(0.1, 0.5, 0.5, 400);
-    case 'fight': return [N.E4, N.G4, N.A4, N.C5].forEach((f, i) => tone(f, i * 0.07, 0.08, 'square', 0.5));
-    case 'unlock': return [N.C6, N.E6, N.G6, N.C6 * 2].forEach((f, i) => tone(f, i * 0.06, 0.1, 'square', 0.35));
+    case 'step': return lames(0.06, 0.64, 76, 81);
+    case 'ok': return lames(0.07, 0.96, 84, 88, 91);
+    case 'crit': return lames(0.055, 0.96, 79, 84, 88, 91, 96), rasgueo([48, 55, 60, 64, 67], t, 0.8);
+    case 'ko': return lames(0.13, 0.8, 64, 58), guitarra(46, t + 0.13, 0.8, 0.7);
+    case 'casi': return lames(0.11, 0.8, 79, 77);
+    case 'lanza': return noise(a, t, 0.3, 0.7, 500, 2600);
+    case 'esquiva': return noise(a, t, 0.35, 0.6, 3200, 700);
+    case 'embiste': return noise(a, t, 0.28, 0.8, 300, 1300);
+    case 'hit': {
+      const k = 0.9 + Math.random() * 0.2; // jamais deux fois tout à fait le même coup
+      return noise(a, t, 0.12, 0.8, 2200 * k), bombo(t, 1.44, 190 * k);
+    }
+    case 'hitcrit': return noise(a, t, 0.3, 1, 3200), bombo(t, 1.6, 230), bombo(t + 0.09, 1.12, 150), caja(t, 0.96);
+    case 'hurt': return noise(a, t, 0.22, 0.9, 700), bombo(t, 1.6, 110), tone(a, 140, t, 0.2, 'square', 0.35, 60);
+    case 'coin': return tone(a, 988, t, 0.06, 'square', 0.35), tone(a, 1319, t + 0.06, 0.14, 'square', 0.35);
+    case 'heal': return lames(0.08, 0.8, 72, 76, 81, 84);
+    case 'shield': return tone(a, 1240, t, 0.35, 'triangle', 0.5), tone(a, 1873, t, 0.25, 'triangle', 0.3), noise(a, t, 0.05, 0.4, 5000);
+    case 'veneno': return [0, 0.12, 0.2].forEach((d, i) => tone(a, 180 + i * 60, t + d, 0.09, 'sine', 0.6, 420 + i * 90));
+    case 'phase': return tone(a, 110, t, 0.7, 'sawtooth', 0.4, 55), [0, 0.12, 0.22, 0.3, 0.36].forEach(d => bombo(t + d, 1.28, 90)), rasgueo([40, 46, 52, 55, 61], t + 0.42, 1.12, 0.6);
+    case 'fight': return [0, 0.14, 0.24].forEach((d, i) => rasgueo([45, 52, 57, 60, 64], t + d, 0.56 + i * 0.12, 0.45)), bombo(t + 0.24, 1.12);
+    case 'jefe': return [0, 0.35, 0.7].forEach(d => bombo(t + d, 1.6, 80)), [[45, 0], [44, 0.35], [45, 0.7]].forEach(([m, d]) => consola(m, t + d, d === 0.7 ? 0.8 : 0.25, 0.7));
+    case 'cae':
+      tone(a, 520, t, 0.35, 'triangle', 0.4, 90);
+      noise(a, t + 0.3, 0.35, 0.5, 900, 3500);
+      rasgueo([48, 55, 60, 64, 67], t + 0.35, 0.64, 0.6);
+      return [72, 76, 79, 84].forEach((m, i) => marimba(m, t + 0.35 + i * 0.09, 0.96));
+    case 'alma': return flauta(84, t, 0.25, 0.56), flauta(91, t + 0.22, 0.7, 0.56);
+    case 'unlock': return lames(0.06, 0.8, 84, 88, 91, 96);
     case 'victory':
-      return [[N.C5, 0.12], [N.E5, 0.12], [N.G5, 0.12], [N.C6, 0.3], [N.G5, 0.12], [N.C6, 0.5]].reduce((t, [f, d]) => {
-        tone(f, t, d, 'square', 0.6);
-        tone(f / 2, t, d, 'triangle', 0.4);
-        return t + d;
+      rasgueo([48, 52, 55, 60, 64], t, 0.8);
+      rasgueo([48, 55, 60, 64, 67], t + 0.78, 0.96);
+      return [[72, 0.12], [76, 0.12], [79, 0.12], [84, 0.3], [79, 0.12], [84, 0.6]].reduce((d, [m, l]) => {
+        consola(m, t + d, l, 0.56);
+        marimba(m, t + d, 0.64);
+        return d + l;
       }, 0);
     case 'defeat':
-      return [[N.G4, 0.25], [N.Eb4, 0.25], [N.C4, 0.6]].reduce((t, [f, d]) => {
-        tone(f, t, d, 'triangle', 0.6);
-        return t + d;
+      return [[67, 0.3], [63, 0.3], [60, 0.9]].reduce((d, [m, l]) => {
+        flauta(m, t + d, l, 0.56);
+        guitarra(m - 12, t + d, 0.64, 1);
+        return d + l;
       }, 0);
   }
+}
+
+let reloj: ReturnType<typeof setInterval> | undefined;
+/** Mesure où chaque morceau s'est arrêté : au combat suivant, il reprend là au lieu de recommencer. */
+const parada: Record<string, number> = {};
+
+/** Lance la musique d'un acte ou d'un chef ; null l'arrête. Les options sont relues en continu : couper ou remettre agit aussitôt. */
+export function musica(id: string | null) {
+  clearInterval(reloj);
+  if (!id) return;
+  const song = CANCIONES[id] ?? CANCIONES.mercado;
+  let i = (parada[id] ?? 0) * song.pulsos, t = 0;
+  // on programme les notes un peu à l'avance : le rythme reste régulier même si la page est occupée
+  reloj = setInterval(() => {
+    if (document.hidden || !loadPrefs().music) return;
+    const a = audio();
+    // tant que le navigateur n'a pas autorisé le son, on n'empile pas de notes
+    if (a?.state !== 'running') return;
+    if (t < a.currentTime) t = a.currentTime + 0.05;
+    while (t < a.currentTime + 0.3) {
+      const n = Math.floor(i / song.pulsos) % song.compases.length;
+      parada[id] = n;
+      song.toca(song.compases[n], i % song.pulsos, t, n);
+      i++;
+      t += song.paso;
+    }
+  }, 60);
 }
