@@ -46,7 +46,7 @@ export function OptionsPanel({ prefs, onPrefs, settings, onSettings, onClose }: 
           </label>
           <label class="check">
             <input type="checkbox" checked={prefs.music} disabled={!prefs.sound} onChange={e => set({ music: (e.target as HTMLInputElement).checked })} />
-            Musique pendant les combats
+            Musique
           </label>
           <label class="check">
             Volume

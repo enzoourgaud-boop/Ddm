@@ -8,7 +8,7 @@ export type TextSize = 'normal' | 'grand' | 'projecteur';
 
 export interface Prefs {
   sound: boolean;
-  /** Musique pendant les combats (sans effet si `sound` est coupé). */
+  /** Musique des combats, des menus et de la boutique (sans effet si `sound` est coupé). */
   music: boolean;
   volume: number;
   size: TextSize;

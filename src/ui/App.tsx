@@ -17,7 +17,7 @@ import { Reward, Shop } from './screens';
 import { Transition } from './Transition';
 import { OptionsPanel } from './Options';
 import { Petals } from './Petals';
-import { play } from './sfx';
+import { musica, play } from './sfx';
 import { loadPrefs, type Prefs, savePrefs } from '../prefs';
 import type { ComponentType } from 'preact';
 
@@ -162,6 +162,11 @@ function Main({ content, fromPack, reload }: { content: Content; fromPack: boole
   }, [game, profile]);
 
   const screen = game?.state.screen ?? menu;
+  // Combat.tsx lance lui-même la musique de l'acte ou du chef ; l'espace professeur reste silencieux
+  const pieza = screen === 'combat' ? 'combat' : screen === 'shop' ? 'tienda' : !game && menu !== 'prof' ? 'menu' : null;
+  useEffect(() => {
+    if (pieza !== 'combat') musica(pieza);
+  }, [pieza]);
   const room = game ? `${game.state.act}-${game.state.node}` : '';
   // l'écran de combat a sa propre mise en page (scène toujours visible, guirlande réduite)
   useEffect(() => {

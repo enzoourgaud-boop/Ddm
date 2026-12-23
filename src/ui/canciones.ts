@@ -1,5 +1,5 @@
 /**
- * Les musiques de combat : des compositions originales, une par acte et une pour les chefs.
+ * Les musiques : des compositions originales. Combats (une par acte, une pour les chefs), menus et boutique.
  * Une mesure = un accord de guitare (du grave à l'aigu) et sa mélodie. Hauteurs en numéros MIDI (69 = la 440 Hz).
  */
 
@@ -130,4 +130,48 @@ const jefe: Cancion = {
   },
 };
 
-export const CANCIONES: Record<string, Cancion> = { mercado, panteon, mictlan, jefe };
+/** Les menus : une valse douce avant de partir ; guitare seule, puis flûte. */
+const menu: Cancion = {
+  paso: 0.17,
+  pulsos: 12,
+  compases: [
+    c(C, [0, 76, 6], [6, 79, 4], [10, 76, 2]), c(Am, [0, 72, 6], [6, 76, 6]), c(F, [0, 77, 4], [4, 76, 4], [8, 72, 4]), c(G, [0, 74, 10]),
+    c(C, [0, 76, 6], [6, 79, 6]), c(Em, [0, 83, 6], [6, 79, 6]), c(F, [0, 81, 4], [4, 79, 4], [8, 77, 4]), c(G7, [0, 79, 10]),
+    c(Am, [0, 84, 6], [6, 81, 6]), c(Em, [0, 83, 4], [4, 79, 4], [8, 76, 4]), c(F, [0, 81, 6], [6, 77, 6]), c(C, [0, 79, 10]),
+    c(Dm, [0, 77, 4], [4, 81, 4], [8, 77, 4]), c(G, [0, 74, 4], [4, 79, 4], [8, 83, 4]), c(G7, [0, 83, 4], [4, 79, 4], [8, 74, 4]), c(C, [0, 72, 12]),
+  ],
+  toca: (m, s, t, n) => {
+    const a = m.acorde;
+    if (s === 0) bajo(a[0], t, 1.3, 0.28);
+    if (s % 2 === 0) guitarra(a[[0, 2, 3, 1, 3, 2][s / 2]] + (s ? 12 : 0), t, 0.17, 1.3);
+    canta(m, s, (midi, l) => (n < 8 ? guitarra(midi, t, 0.4, 1.5, 'der') : flauta(midi, t, l * 0.17, 0.19)));
+  },
+};
+
+/** La boutique : un cha-cha-cha tranquille au marimba, pour choisir sans se presser. */
+const tienda: Cancion = {
+  paso: 0.125,
+  pulsos: 16,
+  compases: [
+    c(G, [0, 71, 2], [2, 74, 2], [4, 79, 4], [10, 78, 2], [12, 79, 2], [14, 83, 2]), c(C, [0, 84, 4], [4, 83, 2], [6, 79, 2], [8, 76, 6]),
+    c(D, [0, 78, 2], [2, 81, 2], [4, 78, 4], [10, 76, 2], [12, 74, 2], [14, 72, 2]), c(G, [0, 71, 4], [4, 74, 2], [6, 79, 6]),
+    c(G, [0, 71, 2], [2, 74, 2], [4, 79, 4], [10, 78, 2], [12, 79, 2], [14, 83, 2]), c(Em, [0, 83, 4], [4, 79, 2], [6, 76, 2], [8, 79, 6]),
+    c(Am, [0, 81, 2], [2, 84, 2], [4, 81, 4], [8, 76, 2], [10, 79, 2], [12, 76, 4]), c(D, [0, 74, 4], [4, 78, 2], [6, 81, 6]),
+    c(C, [0, 76, 3], [3, 79, 3], [6, 84, 6], [12, 83, 2], [14, 81, 2]), c(G, [0, 79, 3], [3, 74, 3], [6, 71, 6]),
+    c(Am, [0, 72, 3], [3, 76, 3], [6, 81, 6], [12, 79, 2], [14, 78, 2]), c(D, [0, 74, 3], [3, 78, 3], [6, 81, 6]),
+    c(C, [0, 84, 3], [3, 79, 3], [6, 76, 6], [12, 79, 2], [14, 81, 2]), c(Bm, [0, 83, 3], [3, 78, 3], [6, 74, 6]),
+    c(D, [0, 78, 2], [2, 76, 2], [4, 74, 2], [6, 72, 2], [8, 69, 4], [12, 66, 4]), c(G, [0, 67, 8]),
+  ],
+  toca: (m, s, t) => {
+    const a = m.acorde, grave = a[0] > 48 ? a[0] - 12 : a[0];
+    if (s === 0 || s === 6 || s === 12) bajo(grave + (s === 6 ? 7 : 0), t, 0.35, 0.36);
+    if (s === 4 || s === 12) rasgueo(a, t, 0.12, 0.25);
+    if (s % 4 === 0 || s === 14) maracas(t, 0.13);
+    // le « cha-cha-cha » : trois petits coups de tambour en fin de mesure
+    if (s >= 12 && s % 2 === 0) bombo(t, 0.22, s === 14 ? 260 : 330);
+    if (s === 0) bombo(t, 0.3, 110);
+    canta(m, s, midi => marimba(midi, t, 0.27));
+  },
+};
+
+export const CANCIONES: Record<string, Cancion> = { mercado, panteon, mictlan, jefe, menu, tienda };

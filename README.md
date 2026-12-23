@@ -193,7 +193,7 @@ Le bouton ⚙️ en haut à droite propose :
 - **Réduire les animations**, appliqué automatiquement si l'appareil le demande (réglage « réduire les animations » du système) ;
 - **Pétales qui tombent** : les afficher ou non ;
 - **Sons du jeu** (bruitages et musiques fabriqués par le navigateur, sans fichier) avec réglage du volume ;
-- **Musique pendant les combats** : on peut la couper et garder les bruitages. Elle baisse toute seule quand une voix lit l'espagnol ;
+- **Musique** (combats, menus, boutique) : on peut la couper et garder les bruitages. Elle baisse toute seule quand une voix lit l'espagnol ;
 - **Chrono** : on peut le désactiver.
 
 On joue entièrement **au clavier** :

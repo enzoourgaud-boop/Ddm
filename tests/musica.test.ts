@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CANCIONES } from '../src/ui/canciones';
 
-describe('musiques de combat', () => {
+describe('musiques', () => {
   for (const [id, m] of Object.entries(CANCIONES)) {
     it(`${id} se joue en entier (hors navigateur, les notes ne sonnent pas) et dure au moins 25 s`, () => {
       m.compases.forEach((c, n) => { for (let s = 0; s < m.pulsos; s++) m.toca(c, s, 0, n); });

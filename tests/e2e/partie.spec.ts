@@ -271,7 +271,7 @@ test.describe('sans enregistrement (question ajoutée par le professeur)', () =>
   });
 });
 
-test('la musique du combat joue, se coupe et reprend dans les options', async ({ page }) => {
+test('la musique suit les écrans, se coupe et reprend dans les options', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('camino:prefs', JSON.stringify({ petals: false, motion: 'reduced' }));
     // chaque note de musique passe par start() : on les compte
@@ -284,20 +284,23 @@ test('la musique du combat joue, se coupe et reprend dans les options', async ({
     };
   });
   await page.reload();
-  await startRun(page, 'MUSICA-1');
   const notas = async () => {
     const n = () => page.evaluate(() => (window as unknown as { notas: number }).notas);
     const antes = await n();
     await page.waitForTimeout(1500);
     return (await n()) - antes;
   };
+  await page.fill('#pseudo', 'Bot');
+  await page.click('text=Créer et jouer');
+  await expect.poll(notas, 'musique des menus').toBeGreaterThan(4);
+  await page.getByRole('button', { name: 'Commencer le chemin' }).click();
   await page.waitForTimeout(500);
   expect(await notas(), 'pas de musique sur la carte').toBe(0);
   await page.locator('.sala.puede').first().click();
   await expect(page.locator('.batalla')).toBeVisible();
   await expect.poll(notas).toBeGreaterThan(4);
   await page.getByRole('button', { name: /Options/ }).click();
-  const casilla = page.getByLabel('Musique pendant les combats');
+  const casilla = page.getByLabel('Musique', { exact: true });
   await casilla.uncheck();
   await page.waitForTimeout(300);
   expect(await notas(), 'musique coupée').toBe(0);
@@ -305,6 +308,9 @@ test('la musique du combat joue, se coupe et reprend dans les options', async ({
   await expect.poll(notas).toBeGreaterThan(4);
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: /Revenir au menu/ }).click();
+  await expect.poll(notas, 'retour à la musique des menus').toBeGreaterThan(4);
+  // l'espace professeur est silencieux
+  await page.evaluate(() => { location.hash = '#prof'; });
   await page.waitForTimeout(500);
-  expect(await notas(), 'musique arrêtée en quittant le combat').toBe(0);
+  expect(await notas(), 'silence dans l’espace professeur').toBe(0);
 });

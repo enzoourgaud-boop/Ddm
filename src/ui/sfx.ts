@@ -1,5 +1,5 @@
 /**
- * Effets sonores et musique des combats, joués avec les instruments d'instrumentos.ts : aucun fichier, aucune licence.
+ * Effets sonores et musiques, joués avec les instruments d'instrumentos.ts : aucun fichier, aucune licence.
  * Le son ne démarre qu'après une première interaction (règle des navigateurs) et se coupe dans les options.
  */
 import { loadPrefs } from '../prefs';
@@ -95,11 +95,14 @@ export function play(s: Sfx, en = 0) {
   }
 }
 
+// Safari n'accepte de lancer le son que pendant un geste : le premier clic ou la première touche réveille la musique
+for (const g of ['pointerup', 'keydown']) document.addEventListener(g, () => audio());
+
 let reloj: ReturnType<typeof setInterval> | undefined;
 /** Mesure où chaque morceau s'est arrêté : au combat suivant, il reprend là au lieu de recommencer. */
 const parada: Record<string, number> = {};
 
-/** Lance la musique d'un acte ou d'un chef ; null l'arrête. Les options sont relues en continu : couper ou remettre agit aussitôt. */
+/** Lance un morceau de canciones.ts ; null l'arrête. Les options sont relues en continu : couper ou remettre agit aussitôt. */
 export function musica(id: string | null) {
   clearInterval(reloj);
   if (!id) return;
@@ -107,7 +110,7 @@ export function musica(id: string | null) {
   let i = (parada[id] ?? 0) * song.pulsos, t = 0;
   // on programme les notes un peu à l'avance : le rythme reste régulier même si la page est occupée
   reloj = setInterval(() => {
-    if (document.hidden || !loadPrefs().music) return;
+    if (document.hidden || navigator.userActivation?.hasBeenActive === false || !loadPrefs().music) return;
     const a = audio();
     // tant que le navigateur n'a pas autorisé le son, on n'empile pas de notes
     if (a?.state !== 'running') return;
